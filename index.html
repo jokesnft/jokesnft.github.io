@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JOKES — 1,000 jokes. No pictures.</title>
+<meta name="description" content="JOKES is a collection of 1,000 jokes on Robinhood Chain. The image is the joke, handwritten with a fountain pen. First mint free.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root{
+    --lime:#C9F73A;
+    --ink:#12140A;
+    --paper:#F7F9EC;
+    --lime-dark:#A8D61F;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--lime);
+    color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px;}
+
+  /* ---------- masthead ---------- */
+  header{padding:44px 0 8px;}
+  .topline{
+    display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+    border-bottom:3px solid var(--ink);padding-bottom:14px;flex-wrap:wrap;
+  }
+  .wordmark{
+    font-family:'Playfair Display',serif;font-weight:900;
+    font-size:clamp(56px,13vw,104px);line-height:.95;letter-spacing:.01em;
+  }
+  .wordmark .dot{color:var(--paper);-webkit-text-stroke:2px var(--ink);}
+  .counter{font-weight:700;font-size:15px;text-align:right;white-space:nowrap;}
+  .counter .big{font-family:'Playfair Display',serif;font-size:30px;font-weight:900;}
+  .counter .lbl{display:block;font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.14em;opacity:.75;}
+  .tagline{
+    font-family:'Playfair Display',serif;font-style:italic;font-weight:700;
+    font-size:clamp(24px,5.4vw,38px);margin-top:26px;line-height:1.2;
+  }
+  .intro{margin-top:14px;font-size:17px;max-width:620px;}
+  .intro strong{font-weight:700;}
+  .rare-note{
+    margin-top:18px;display:inline-block;background:var(--ink);color:var(--lime);
+    font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;
+  }
+
+  /* ---------- mint panel ---------- */
+  .panel{
+    background:var(--paper);
+    border:3px solid var(--ink);
+    border-radius:18px;
+    box-shadow:8px 8px 0 var(--ink);
+    padding:28px 26px;
+    margin:34px 0 10px;
+  }
+  .panel h2{
+    font-family:'Playfair Display',serif;font-weight:900;font-size:30px;line-height:1.1;
+  }
+  .panel .sub{margin-top:6px;font-size:15px;opacity:.85;}
+  .price-rows{margin:18px 0 4px;border-top:2px solid var(--ink);}
+  .price-rows .row{
+    display:flex;justify-content:space-between;padding:9px 2px;
+    border-bottom:1px dashed rgba(18,20,10,.35);font-size:15px;
+  }
+  .price-rows .row b{font-weight:700;}
+  .status-line{
+    margin-top:16px;font-size:14px;font-weight:600;min-height:20px;
+  }
+  .status-line a{color:var(--ink);text-decoration:underline;}
+  .status-line.err{color:#B3261E;}
+  button{
+    font-family:'Inter',sans-serif;cursor:pointer;border:3px solid var(--ink);
+    border-radius:12px;font-weight:700;transition:transform .05s ease, background .15s ease;
+  }
+  button:active{transform:translateY(2px);}
+  button:disabled{cursor:not-allowed;opacity:.45;}
+  .btn-main{
+    width:100%;margin-top:14px;padding:16px 18px;font-size:17px;letter-spacing:.02em;
+    background:var(--lime);color:var(--ink);box-shadow:4px 4px 0 var(--ink);
+  }
+  .btn-main:hover:not(:disabled){background:var(--lime-dark);}
+  .btn-ink{background:var(--ink);color:var(--lime);box-shadow:4px 4px 0 rgba(18,20,10,.35);}
+  .btn-ink:hover:not(:disabled){background:#2A2E18;}
+  .wallet-line{margin-top:12px;font-size:13px;opacity:.8;word-break:break-all;}
+  .stepper{
+    display:none;margin-top:16px;align-items:center;gap:14px;flex-wrap:wrap;
+  }
+  .stepper .ctl{display:flex;align-items:center;gap:0;border:3px solid var(--ink);border-radius:12px;overflow:hidden;}
+  .stepper .ctl button{
+    border:none;border-radius:0;width:46px;height:46px;font-size:22px;background:var(--paper);
+    box-shadow:none;
+  }
+  .stepper .ctl .qty{
+    width:56px;text-align:center;font-size:18px;font-weight:700;
+    border-left:2px solid var(--ink);border-right:2px solid var(--ink);line-height:46px;background:#fff;
+  }
+  .stepper .total{font-size:15px;}
+  .stepper .total b{font-family:'Playfair Display',serif;font-size:21px;}
+  .free-note{font-size:13px;margin-top:8px;opacity:.75;}
+
+  /* ---------- my jokes ---------- */
+  #myJokes{display:none;margin-top:22px;border-top:2px solid var(--ink);padding-top:18px;}
+  #myJokes h3{font-family:'Playfair Display',serif;font-size:21px;font-weight:900;}
+  .mine-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px;}
+  .mine-grid figure{border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff;}
+  .mine-grid img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;}
+  .mine-grid figcaption{font-size:12px;font-weight:700;padding:5px 8px;}
+
+  /* ---------- preview strip ---------- */
+  section{padding:30px 0 4px;}
+  .sec-title{
+    font-family:'Playfair Display',serif;font-weight:900;font-size:28px;
+    display:flex;align-items:baseline;gap:12px;
+  }
+  .sec-title small{font-family:'Inter',sans-serif;font-size:13px;font-weight:500;opacity:.7;}
+  .strip{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px;}
+  .strip figure{
+    border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:#fff;
+    cursor:zoom-in;box-shadow:5px 5px 0 var(--ink);
+  }
+  .strip img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;}
+  .strip figcaption{font-size:12px;font-weight:600;padding:6px 10px;background:var(--paper);}
+
+  /* ---------- how it works ---------- */
+  .how{
+    margin-top:26px;background:var(--ink);color:var(--lime);border-radius:18px;
+    padding:24px 26px;
+  }
+  .how h2{font-family:'Playfair Display',serif;font-weight:900;font-size:26px;color:var(--paper);}
+  .how ol{margin:12px 0 0 20px;font-size:16px;}
+  .how li{margin:6px 0;}
+
+  /* ---------- footer ---------- */
+  footer{padding:34px 0 46px;font-size:13px;}
+  footer .frow{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:3px solid var(--ink);padding-top:14px;}
+  footer a{color:var(--ink);font-weight:600;}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;}
+
+  /* ---------- lightbox ---------- */
+  #lightbox{
+    display:none;position:fixed;inset:0;background:rgba(18,20,10,.88);
+    align-items:center;justify-content:center;z-index:50;padding:20px;cursor:zoom-out;
+  }
+  #lightbox img{max-width:min(1024px,100%);max-height:88vh;border:4px solid var(--lime);border-radius:12px;background:var(--lime);}
+  #lightbox .cap{position:absolute;bottom:22px;color:var(--lime);font-weight:700;font-size:14px;}
+
+  @media (max-width:560px){
+    .strip{grid-template-columns:1fr;}
+    .panel{padding:22px 18px;box-shadow:5px 5px 0 var(--ink);}
+    .counter{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= masthead ================= -->
+  <header>
+    <div class="topline">
+      <div class="wordmark">JOKES<span class="dot">.</span></div>
+      <div class="counter">
+        <span class="big" id="mintedCount">—</span>
+        <span class="lbl">of 1,000 minted</span>
+      </div>
+    </div>
+    <p class="tagline">1,000 jokes. No pictures.</p>
+    <p class="intro">
+      Every JOKES token is exactly one joke, handwritten in ink with a fountain pen.
+      <strong>The image <em>is</em> the joke</strong> — there is nothing else to look at, and that is the point.
+      Some are about crypto. Some are about everything else. All of them were written down by the same hand.
+    </p>
+    <span class="rare-note">#11 is the rarest joke in the collection. It knows something.</span>
+  </header>
+
+  <!-- ================= mint panel ================= -->
+  <div class="panel" id="mintPanel">
+    <h2>Mint a joke</h2>
+    <p class="sub">On Robinhood Chain. Yours forever, whether it lands or not.</p>
+
+    <div class="price-rows">
+      <div class="row"><span>First joke — 1 per wallet</span><b>FREE</b></div>
+      <div class="row"><span>Every joke after that</span><b>0.001 ETH</b></div>
+      <div class="row"><span>Per-wallet limit</span><b>None</b></div>
+      <div class="row"><span>Supply</span><b>1,000</b></div>
+    </div>
+
+    <div class="status-line" id="statusLine">Checking the contract…</div>
+
+    <button class="btn-main btn-ink" id="connectBtn">CONNECT WALLET</button>
+
+    <button class="btn-main" id="freeBtn" style="display:none;">MINT YOUR FREE JOKE</button>
+
+    <div class="stepper" id="paidBox">
+      <div class="ctl">
+        <button id="minusBtn" aria-label="less">−</button>
+        <div class="qty" id="qtyVal">1</div>
+        <button id="plusBtn" aria-label="more">+</button>
+      </div>
+      <div class="total">Total: <b id="totalVal">0.001 ETH</b></div>
+    </div>
+    <button class="btn-main" id="paidBtn" style="display:none;">MINT</button>
+    <p class="free-note" id="freeNote" style="display:none;">Your free joke is used. Every next one is 0.001 ETH — take as many as you can handle.</p>
+
+    <div class="wallet-line" id="walletLine"></div>
+
+    <div id="myJokes">
+      <h3>Your jokes</h3>
+      <div class="mine-grid" id="mineGrid"></div>
+    </div>
+  </div>
+
+  <!-- ================= preview strip ================= -->
+  <section>
+    <div class="sec-title">Read a few <small>actual jokes from the collection — tap to read properly</small></div>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <!-- ================= how it works ================= -->
+  <div class="how">
+    <h2>How it works</h2>
+    <ol>
+      <li>Connect a wallet on Robinhood Chain.</li>
+      <li>Mint your first joke free — then keep going at 0.001 ETH a joke, as many as you want.</li>
+      <li>The joke lands in your wallet. Read it, keep it, trade it.</li>
+    </ol>
+  </div>
+
+  <!-- ================= footer ================= -->
+  <footer>
+    <div class="frow">
+      <span><strong>JOKES</strong> — 1,000 jokes. No pictures. Robinhood Chain.</span>
+      <span>Contract: <a id="contractLink" href="#" target="_blank" rel="noopener"><span class="mono" id="contractAddr">0x0000000000000000000000000000000000000000</span></a></span>
+    </div>
+  </footer>
+</div>
+
+<!-- ================= lightbox ================= -->
+<div id="lightbox">
+  <img id="lightboxImg" alt="JOKES card, full size">
+  <div class="cap" id="lightboxCap"></div>
+</div>
+
+<script>
+"use strict";
+/* ================= config ================= */
+const CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000"; // wired after deploy
+const CHAIN_ID = 4663;
+const CHAIN_ID_HEX = "0x1237";
+const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
+const EXPLORER = "https://robinhoodchain.blockscout.com";
+const ASSETS = "https://jokes-assets.pages.dev/images/";
+const FALLBACK_PRICE = ethers.parseEther("0.001");
+const FALLBACK_SUPPLY = 1000n;
+
+const ABI = [
+  "function mintFree() returns (uint256)",
+  "function mintPaid(uint256 qty) payable returns (uint256)",
+  "function totalMinted() view returns (uint256)",
+  "function freeClaimed(address) view returns (bool)",
+  "function mintOpen() view returns (bool)",
+  "function MAX_SUPPLY() view returns (uint256)",
+  "function PAID_PRICE() view returns (uint256)",
+  "function tokensOfOwner(address) view returns (uint256[])"
+];
+
+const SAMPLES = [26, 105, 115, 143, 229, 655];
+
+/* ================= state ================= */
+let readContract = null;      // via public RPC
+let writeContract = null;     // via wallet signer
+let account = null;
+let priceWei = FALLBACK_PRICE;
+let maxSupply = FALLBACK_SUPPLY;
+let totalMinted = null;
+let isOpen = false;
+let freeUsed = false;
+let qty = 1;
+let busy = false;
+let statusHoldUntil = 0; // tx status messages are not overwritten by polling until this passes
+
+const $ = id => document.getElementById(id);
+const els = {
+  count: $("mintedCount"), status: $("statusLine"),
+  connect: $("connectBtn"), free: $("freeBtn"),
+  paidBox: $("paidBox"), paid: $("paidBtn"),
+  qtyVal: $("qtyVal"), totalVal: $("totalVal"),
+  minus: $("minusBtn"), plus: $("plusBtn"),
+  wallet: $("walletLine"), freeNote: $("freeNote"),
+  myJokes: $("myJokes"), mineGrid: $("mineGrid")
+};
+
+const wired = () => CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000";
+const fmtEth = wei => {
+  const s = ethers.formatEther(wei);
+  return (s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s) + " ETH";
+};
+function setStatus(html, isErr) {
+  els.status.innerHTML = html;
+  els.status.classList.toggle("err", !!isErr);
+}
+function txStatus(html, isErr) {
+  statusHoldUntil = Date.now() + 30000;
+  setStatus(html, isErr);
+}
+function panelStatus(html) {
+  if (Date.now() >= statusHoldUntil) setStatus(html, false);
+}
+const txLink = h => `<a href="${EXPLORER}/tx/${h}" target="_blank" rel="noopener">view transaction ↗</a>`;
+
+/* ================= preview strip ================= */
+(function buildStrip() {
+  const strip = $("strip");
+  for (const n of SAMPLES) {
+    const fig = document.createElement("figure");
+    const img = document.createElement("img");
+    img.src = ASSETS + n + ".png";
+    img.alt = "JOKES #" + n;
+    img.loading = "lazy";
+    const cap = document.createElement("figcaption");
+    cap.textContent = "JOKES #" + n;
+    fig.appendChild(img); fig.appendChild(cap);
+    fig.addEventListener("click", () => openLightbox(n));
+    strip.appendChild(fig);
+  }
+})();
+function openLightbox(n) {
+  $("lightboxImg").src = ASSETS + n + ".png";
+  $("lightboxCap").textContent = "JOKES #" + n;
+  $("lightbox").style.display = "flex";
+}
+$("lightbox").addEventListener("click", () => { $("lightbox").style.display = "none"; });
+
+/* ================= footer contract ================= */
+(function footerContract() {
+  $("contractAddr").textContent = CONTRACT_ADDRESS;
+  if (wired()) $("contractLink").href = EXPLORER + "/address/" + CONTRACT_ADDRESS;
+})();
+
+/* ================= read-only chain state ================= */
+function getReadContract() {
+  if (!wired() || typeof ethers === "undefined") return null;
+  if (!readContract) {
+    const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID);
+    readContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+  }
+  return readContract;
+}
+
+async function refreshChain() {
+  const c = getReadContract();
+  if (!c) {
+    els.count.textContent = "—";
+    if (!account) panelStatus("MINT NOT OPEN YET");
+    renderPanel();
+    return;
+  }
+  try {
+    const [tm, open, ms, pp] = await Promise.all([
+      c.totalMinted(), c.mintOpen(), c.MAX_SUPPLY().catch(() => FALLBACK_SUPPLY),
+      c.PAID_PRICE().catch(() => FALLBACK_PRICE)
+    ]);
+    totalMinted = tm; isOpen = open; maxSupply = ms; priceWei = pp;
+    els.count.textContent = tm.toString();
+  } catch (e) {
+    els.count.textContent = "—";
+  }
+  if (account) await refreshAccountState();
+  renderPanel();
+}
+
+async function refreshAccountState() {
+  const c = getReadContract();
+  if (!c || !account) return;
+  try { freeUsed = await c.freeClaimed(account); } catch (e) { /* keep last */ }
+}
+
+/* ================= panel rendering ================= */
+function renderPanel() {
+  const soldOut = totalMinted !== null && maxSupply > 0n && totalMinted >= maxSupply;
+
+  els.connect.style.display = account ? "none" : "block";
+  els.wallet.textContent = account ? "Connected: " + account : "";
+
+  if (!account) {
+    els.free.style.display = "none";
+    els.paidBox.style.display = "none";
+    els.paid.style.display = "none";
+    els.freeNote.style.display = "none";
+    if (soldOut) panelStatus("SOLD OUT — all 1,000 jokes are gone.");
+    else if (wired() && totalMinted !== null && !isOpen) panelStatus("MINT NOT OPEN YET");
+    else if (wired() && isOpen) panelStatus("Mint is open. Connect a wallet to claim your free joke.");
+    return;
+  }
+
+  if (soldOut) {
+    els.free.style.display = "none";
+    els.paidBox.style.display = "none";
+    els.paid.style.display = "none";
+    els.freeNote.style.display = "none";
+    panelStatus("SOLD OUT — all 1,000 jokes are gone.");
+    return;
+  }
+  if (!isOpen && wired()) {
+    els.free.style.display = "none";
+    els.paidBox.style.display = "none";
+    els.paid.style.display = "none";
+    panelStatus("MINT NOT OPEN YET");
+    return;
+  }
+
+  if (!freeUsed) {
+    els.free.style.display = "block";
+    els.free.disabled = busy;
+    els.paidBox.style.display = "none";
+    els.paid.style.display = "none";
+    els.freeNote.style.display = "none";
+    if (!busy) panelStatus("Your first joke is free. It is right there. Take it.");
+  } else {
+    els.free.style.display = "none";
+    els.paidBox.style.display = "flex";
+    els.paid.style.display = "block";
+    els.paid.disabled = busy;
+    els.freeNote.style.display = "block";
+    updateTotal();
+    if (!busy) panelStatus("Free joke claimed. The rest are 0.001 ETH each.");
+  }
+}
+
+function updateTotal() {
+  els.qtyVal.textContent = qty;
+  els.totalVal.textContent = fmtEth(priceWei * BigInt(qty));
+}
+els.minus.addEventListener("click", () => { if (qty > 1) { qty--; updateTotal(); } });
+els.plus.addEventListener("click", () => { if (qty < 20) { qty++; updateTotal(); } });
+
+/* ================= wallet ================= */
+async function ensureChain() {
+  const current = await window.ethereum.request({ method: "eth_chainId" });
+  if (current === CHAIN_ID_HEX) return;
+  try {
+    await window.ethereum.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: CHAIN_ID_HEX }]
+    });
+  } catch (e) {
+    if (e.code === 4902) {
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{
+          chainId: CHAIN_ID_HEX,
+          chainName: "Robinhood Chain",
+          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          rpcUrls: [RPC_URL],
+          blockExplorerUrls: [EXPLORER]
+        }]
+      });
+    } else { throw e; }
+  }
+}
+
+els.connect.addEventListener("click", async () => {
+  if (typeof window.ethereum === "undefined") {
+    setStatus("No wallet found. Install MetaMask (or any EVM wallet), then come back for your free joke.", true);
+    return;
+  }
+  try {
+    setStatus("Connecting…", false);
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    account = accounts[0];
+    await ensureChain();
+    const provider = new ethers.BrowserProvider(window.ethereum);
+    const signer = await provider.getSigner();
+    writeContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    await refreshChain();
+    await loadMyJokes();
+    renderPanel();
+  } catch (e) {
+    setStatus("Connection failed: " + shortErr(e), true);
+  }
+});
+
+if (typeof window.ethereum !== "undefined") {
+  window.ethereum.on("accountsChanged", async accs => {
+    account = accs && accs.length ? accs[0] : null;
+    writeContract = null;
+    if (account) {
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      writeContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+      await refreshAccountState();
+      await loadMyJokes();
+    } else {
+      els.myJokes.style.display = "none";
+    }
+    renderPanel();
+  });
+  window.ethereum.on("chainChanged", () => { refreshChain(); });
+}
+
+/* ================= minting ================= */
+function shortErr(e) {
+  if (!e) return "unknown error";
+  if (e.code === 4001 || e.code === "ACTION_REJECTED") return "rejected in wallet";
+  if (e.reason) return e.reason;
+  if (e.shortMessage) return e.shortMessage;
+  return (e.message || String(e)).slice(0, 140);
+}
+
+els.free.addEventListener("click", async () => {
+  if (!writeContract || busy) return;
+  if (!wired()) { txStatus("Contract not live yet — check back soon.", true); return; }
+  busy = true; renderPanel();
+  try {
+    txStatus("Confirm the free mint in your wallet…", false);
+    const tx = await writeContract.mintFree();
+    txStatus("Minting your joke… " + txLink(tx.hash), false);
+    await tx.wait();
+    txStatus("Confirmed. The joke is yours now. " + txLink(tx.hash), false);
+    freeUsed = true;
+    await refreshChain();
+    await loadMyJokes();
+  } catch (e) {
+    txStatus("Free mint failed: " + shortErr(e), true);
+  } finally {
+    busy = false; renderPanel();
+  }
+});
+
+els.paid.addEventListener("click", async () => {
+  if (!writeContract || busy) return;
+  if (!wired()) { txStatus("Contract not live yet — check back soon.", true); return; }
+  busy = true; renderPanel();
+  try {
+    const value = priceWei * BigInt(qty);
+    txStatus("Confirm in your wallet — " + qty + " joke" + (qty > 1 ? "s" : "") + " for " + fmtEth(value) + "…", false);
+    const tx = await writeContract.mintPaid(qty, { value });
+    txStatus("Minting… " + txLink(tx.hash), false);
+    await tx.wait();
+    txStatus("Confirmed. " + qty + " new joke" + (qty > 1 ? "s" : "") + " in your wallet. " + txLink(tx.hash), false);
+    await refreshChain();
+    await loadMyJokes();
+  } catch (e) {
+    txStatus("Mint failed: " + shortErr(e), true);
+  } finally {
+    busy = false; renderPanel();
+  }
+});
+
+/* ================= my jokes ================= */
+async function loadMyJokes() {
+  const c = getReadContract();
+  if (!c || !account) { els.myJokes.style.display = "none"; return; }
+  try {
+    const ids = await c.tokensOfOwner(account);
+    if (!ids || ids.length === 0) { els.myJokes.style.display = "none"; return; }
+    els.mineGrid.innerHTML = "";
+    for (const id of ids) {
+      const n = id.toString();
+      const fig = document.createElement("figure");
+      const img = document.createElement("img");
+      img.src = ASSETS + n + ".png";
+      img.alt = "JOKES #" + n;
+      img.loading = "lazy";
+      const cap = document.createElement("figcaption");
+      cap.textContent = "JOKES #" + n;
+      fig.appendChild(img); fig.appendChild(cap);
+      fig.style.cursor = "zoom-in";
+      fig.addEventListener("click", () => openLightbox(Number(n)));
+      els.mineGrid.appendChild(fig);
+    }
+    els.myJokes.style.display = "block";
+  } catch (e) {
+    els.myJokes.style.display = "none";
+  }
+}
+
+/* ================= boot + polling ================= */
+refreshChain();
+setInterval(refreshChain, 15000);
+</script>
+</body>
+</html>
