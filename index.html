@@ -237,7 +237,7 @@
   <footer>
     <div class="frow">
       <span><strong>JOKES</strong> — 1,000 jokes. No pictures. Robinhood Chain.</span>
-      <span>Contract: <a id="contractLink" href="#" target="_blank" rel="noopener"><span class="mono" id="contractAddr">0x0000000000000000000000000000000000000000</span></a></span>
+      <span>Contract: <a id="contractLink" href="#" target="_blank" rel="noopener"><span class="mono" id="contractAddr">0xF3EA985cF2b6C5aC29945c454dC8E721d8725bf6</span></a></span>
     </div>
   </footer>
 </div>
@@ -251,7 +251,7 @@
 <script>
 "use strict";
 /* ================= config ================= */
-const CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000"; // wired after deploy
+const CONTRACT_ADDRESS = "0xF3EA985cF2b6C5aC29945c454dC8E721d8725bf6"; // wired after deploy
 const CHAIN_ID = 4663;
 const CHAIN_ID_HEX = "0x1237";
 const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
@@ -297,7 +297,7 @@ const els = {
   myJokes: $("myJokes"), mineGrid: $("mineGrid")
 };
 
-const wired = () => CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000";
+const wired = () => CONTRACT_ADDRESS !== "0xF3EA985cF2b6C5aC29945c454dC8E721d8725bf6";
 const fmtEth = wei => {
   const s = ethers.formatEther(wei);
   return (s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s) + " ETH";
