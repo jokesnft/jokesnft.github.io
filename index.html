@@ -254,10 +254,19 @@
 const CONTRACT_ADDRESS = "0xF3EA985cF2b6C5aC29945c454dC8E721d8725bf6"; // wired after deploy
 const CHAIN_ID = 4663;
 const CHAIN_ID_HEX = "0x1237";
-const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
+// Public Robinhood Chain RPCs — every one verified live against this contract.
+// The read path rotates through them; the first is also the one offered to wallets.
+const RPC_URLS = [
+  "https://rpc.mainnet.chain.robinhood.com",
+  "https://robinhood-rpc.publicnode.com",
+  "https://robinhood.drpc.org",
+  "https://robinhood-mainnet-rpc.blockreq.com/v1/rpc/public"
+];
+const RPC_URL = RPC_URLS[0];
+const RPC_TIMEOUT_MS = 5000; // per-attempt cap — a hung endpoint must not stall the panel
 const EXPLORER = "https://robinhoodchain.blockscout.com";
 const ASSETS = "https://jokes-assets.pages.dev/images/";
-const FALLBACK_PRICE = ethers.parseEther("0.001");
+const FALLBACK_PRICE = 1000000000000000n; // 0.001 ETH in wei — a literal, so this script survives a slow/failed ethers CDN load
 const FALLBACK_SUPPLY = 1000n;
 
 const ABI = [
@@ -300,6 +309,7 @@ const els = {
 
 const wired = () => /^0x[0-9a-fA-F]{40}$/.test(CONTRACT_ADDRESS) && CONTRACT_ADDRESS.toLowerCase() !== "0x0000000000000000000000000000000000000000";
 const fmtEth = wei => {
+  if (typeof ethers === "undefined") return (Number(wei) / 1e18).toString() + " ETH"; // display-only fallback
   const s = ethers.formatEther(wei);
   return (s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s) + " ETH";
 };
@@ -346,23 +356,50 @@ $("lightbox").addEventListener("click", () => { $("lightbox").style.display = "n
 })();
 
 /* ================= read-only chain state ================= */
+let rpcIdx = 0;         // rotates through RPC_URLS on failure
+let refreshing = false; // polling ticks never stack on top of a slow read
+
+function makeContract() {
+  const provider = new ethers.JsonRpcProvider(RPC_URLS[rpcIdx % RPC_URLS.length], CHAIN_ID);
+  return new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+}
+
 function getReadContract() {
   if (!wired() || typeof ethers === "undefined") return null;
-  if (!readContract) {
-    const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID);
-    readContract = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
-  }
+  if (!readContract) readContract = makeContract();
   return readContract;
 }
 
-async function readChainOnce() {
-  const c = getReadContract();
-  const [tm, open, ms, pp] = await Promise.all([
-    c.totalMinted(), c.mintOpen(), c.MAX_SUPPLY().catch(() => FALLBACK_SUPPLY),
-    c.PAID_PRICE().catch(() => FALLBACK_PRICE)
+function withTimeout(p, ms) {
+  return Promise.race([
+    p,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("RPC read timed out")), ms))
   ]);
-  totalMinted = tm; isOpen = open; maxSupply = ms; priceWei = pp; chainKnown = true;
-  els.count.textContent = tm.toString();
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// One full rotation: try every endpoint once, in order, each attempt capped
+// by a hard timeout (a hung endpoint is abandoned, not waited on). Resolves
+// on the first endpoint that answers; throws only when ALL of them failed.
+async function readChainOnce() {
+  let lastErr = null;
+  for (let i = 0; i < RPC_URLS.length; i++) {
+    const c = makeContract();
+    try {
+      const [tm, open, ms, pp] = await withTimeout(Promise.all([
+        c.totalMinted(), c.mintOpen(), c.MAX_SUPPLY().catch(() => FALLBACK_SUPPLY),
+        c.PAID_PRICE().catch(() => FALLBACK_PRICE)
+      ]), RPC_TIMEOUT_MS);
+      totalMinted = tm; isOpen = open; maxSupply = ms; priceWei = pp; chainKnown = true;
+      readContract = c; // keep the endpoint that answered for account reads
+      els.count.textContent = tm.toString();
+      return;
+    } catch (e) {
+      lastErr = e;
+      rpcIdx++; // rotate to the next endpoint
+    }
+  }
+  throw lastErr || new Error("all RPC endpoints failed");
 }
 
 async function refreshChain() {
@@ -373,15 +410,24 @@ async function refreshChain() {
     renderPanel();
     return;
   }
+  if (refreshing) return;
+  refreshing = true;
   try {
-    await readChainOnce();
-  } catch (e) {
-    // The RH RPC is intermittently flaky — retry once on a fresh provider.
-    // If the read genuinely fails we stay in the neutral "checking" state;
+    // While the state is still unknown, run up to 3 full rotations with short
+    // pauses — the RH endpoints flap in bursts, and one bad burst must not
+    // strand the panel on "Checking…" the way a single attempt did.
+    // If every read genuinely fails we stay in the neutral "checking" state;
     // chainKnown stays false, so the panel never claims "not open" on a guess.
-    readContract = null;
-    try { await readChainOnce(); }
-    catch (e2) { if (!chainKnown) els.count.textContent = "—"; }
+    const rounds = chainKnown ? 1 : 3;
+    for (let round = 0; round < rounds; round++) {
+      try { await readChainOnce(); break; }
+      catch (e) {
+        if (round === rounds - 1) { if (!chainKnown) els.count.textContent = "—"; }
+        else await sleep(1200);
+      }
+    }
+  } finally {
+    refreshing = false;
   }
   if (account) await refreshAccountState();
   renderPanel();
@@ -390,7 +436,8 @@ async function refreshChain() {
 async function refreshAccountState() {
   const c = getReadContract();
   if (!c || !account) return;
-  try { freeUsed = await c.freeClaimed(account); } catch (e) { /* keep last */ }
+  try { freeUsed = await c.freeClaimed(account); }
+  catch (e) { readContract = null; /* endpoint may have died — rebuild it next read */ }
 }
 
 /* ================= panel rendering ================= */
@@ -605,6 +652,17 @@ async function loadMyJokes() {
 /* ================= boot + polling ================= */
 refreshChain();
 setInterval(refreshChain, 15000);
+// If the ethers CDN was slow or blocked, the boot read above could not run.
+// Watch for the library to arrive and read immediately once it does.
+if (typeof ethers === "undefined") {
+  const etherWait = setInterval(() => {
+    if (typeof ethers !== "undefined") {
+      clearInterval(etherWait);
+      refreshChain();
+    }
+  }, 300);
+  setTimeout(() => clearInterval(etherWait), 30000);
+}
 </script>
 </body>
 </html>
